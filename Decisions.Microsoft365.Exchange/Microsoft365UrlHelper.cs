@@ -39,6 +39,13 @@ namespace Decisions.Microsoft365.Exchange
                 : $"{GetUserUrl(userIdentifier)}/messages/{messageId}";
         }
 
+        internal static string GetMailFoldersUrl(string userIdentifier, string? parentFolderId)
+        {
+            return (!string.IsNullOrEmpty(parentFolderId))
+                ? $"{GetUserUrl(userIdentifier)}/mailFolders/{parentFolderId}/childFolders"
+                : $"{GetUserUrl(userIdentifier)}/mailFolders";
+        }
+
         internal static string GetCalendarEventUrl(string userIdentifier, string? eventId, string? calendarId,
             string? calendarGroupId)
         {

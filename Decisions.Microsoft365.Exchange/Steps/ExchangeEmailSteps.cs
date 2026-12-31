@@ -247,6 +247,47 @@ public class ExchangeEmailSteps
         return response.StatusCode.ToString();
     }
 
+    // Graph moves a message by copying it to the destination and removing the original, so the returned message has a new Id.
+    public Microsoft365Message? MoveEmail(string userIdentifier, string messageId, string destinationFolderId,
+        [PropertyClassification(0, "Settings Override", "Settings")] InputExchangeSettings? settingsOverride)
+    {
+        if (string.IsNullOrEmpty(messageId))
+        {
+            throw new BusinessRuleException("messageId cannot be empty.");
+        }
+        
+        if (string.IsNullOrEmpty(destinationFolderId))
+        {
+            throw new BusinessRuleException("destinationFolderId cannot be empty.");
+        }
+        
+        string urlExtension = $"{Microsoft365UrlHelper.GetEmailUrl(userIdentifier, messageId, null)}/move";
+        
+        // destinationId accepts either a folder Id or a well-known folder name (e.g. "archive", "deleteditems").
+        JsonContent content = JsonContent.Create(new { destinationId = destinationFolderId });
+        string result = GraphRest.Post(Microsoft365Utility.GetExchangeSettings(settingsOverride), urlExtension, content);
+        
+        return JsonHelper<Microsoft365Message?>.JsonDeserialize(result);
+    }
+
+    // Graph lists one level at a time: top-level folders by default, or the direct children of parentFolderId (a folder Id or well-known name, e.g. "inbox").
+    public Microsoft365MailFolder[] ListMailFolders(string userIdentifier, string? parentFolderId,
+        [PropertyClassification(0, "Settings Override", "Settings")] InputExchangeSettings? settingsOverride)
+    {
+        ExchangeSettings? settings = Microsoft365Utility.GetExchangeSettings(settingsOverride);
+        string result = GraphRest.Get(settings, Microsoft365UrlHelper.GetMailFoldersUrl(userIdentifier, parentFolderId));
+        Microsoft365MailFolderList? folderList = JsonHelper<Microsoft365MailFolderList?>.JsonDeserialize(result);
+        
+        List<Microsoft365MailFolder> folders = new List<Microsoft365MailFolder>(folderList?.Value ?? Array.Empty<Microsoft365MailFolder>());
+        while (!string.IsNullOrEmpty(folderList?.OdataNextLink))
+        {
+            folderList = ODataHelper<Microsoft365MailFolderList?>.GetNextPage(settings, folderList.OdataNextLink);
+            folders.AddRange(folderList?.Value ?? Array.Empty<Microsoft365MailFolder>());
+        }
+        
+        return folders.ToArray();
+    }
+
     private Microsoft365Recipient[]? GetRecipients(string[] emailAddresses)
     {
         List<Microsoft365Recipient> recipients = new List<Microsoft365Recipient>();
